@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 
 export default function Home() {
   const [semester, setSemester] = useState("Semester 1");
@@ -62,9 +63,12 @@ export default function Home() {
             <p className="mt-2 text-slate-600">
               Calculate your semester grade point average.
             </p>
-            <button className="mt-5 rounded-lg bg-blue-900 px-5 py-3 text-white hover:bg-blue-800">
-              Calculate SGPA
-            </button>
+            <Link
+  href="/sgpa"
+  className="mt-5 inline-block rounded-lg bg-blue-900 px-5 py-3 text-white hover:bg-blue-800"
+>
+  Calculate SGPA
+</Link>
           </div>
 
           <div className="rounded-xl bg-white p-6 shadow-sm">
@@ -74,9 +78,12 @@ export default function Home() {
             <p className="mt-2 text-slate-600">
               Calculate your cumulative grade point average.
             </p>
-            <button className="mt-5 rounded-lg bg-blue-900 px-5 py-3 text-white hover:bg-blue-800">
-              Calculate CGPA
-            </button>
+           <Link
+  href="/cgpa"
+  className="mt-5 inline-block rounded-lg bg-blue-900 px-5 py-3 text-white hover:bg-blue-800"
+>
+  Calculate CGPA
+</Link>
           </div>
 
         </section>
