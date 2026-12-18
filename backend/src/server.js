@@ -12,8 +12,10 @@ app.use(cors());
 app.use(express.json());
 
 const calculationRoutes = require("./routes/calculationRoutes");
+const semesterRoutes = require("./routes/semesterRoutes");
 
 app.use("/api", calculationRoutes);
+app.use("/api", semesterRoutes);
 
 // Check route
 app.get("/api/check", (req, res) => {
