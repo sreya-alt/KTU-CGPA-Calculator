@@ -11,6 +11,10 @@ const PORT = process.env.PORT || 5000;
 app.use(cors());
 app.use(express.json());
 
+const calculationRoutes = require("./routes/calculationRoutes");
+
+app.use("/api", calculationRoutes);
+
 // Check route
 app.get("/api/check", (req, res) => {
   res.status(200).json({
