@@ -63,8 +63,8 @@ export default function Home() {
             <p className="mt-2 text-slate-600">
               Calculate your semester grade point average.
             </p>
-            <Link
-  href="/sgpa"
+          <Link
+  href={`/sgpa?semester=${semester.split(" ")[1]}`}
   className="mt-5 inline-block rounded-lg bg-blue-900 px-5 py-3 text-white hover:bg-blue-800"
 >
   Calculate SGPA
