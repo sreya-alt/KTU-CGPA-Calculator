@@ -19,6 +19,10 @@ const gradePoints = {
 
 // Function to get grade point
 function getGradePoint(grade) {
+
+    if (typeof grade !== "string") {
+    throw new Error("Grade must be a string");
+}
     const normalizedGrade = grade.trim().toUpperCase();
 
     if (!Object.prototype.hasOwnProperty.call(gradePoints, normalizedGrade)) {
