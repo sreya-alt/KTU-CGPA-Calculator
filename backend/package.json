@@ -1,7 +1,20 @@
-
 {
   "name": "ktu-cgpa-calculator-backend",
   "version": "1.0.0",
   "description": "KTU CGPA Calculator Backend",
-  "private": true
+  "private": true,
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
 }
