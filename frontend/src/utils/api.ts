@@ -46,3 +46,46 @@ export async function calculateSGPA(
 
   return data.sgpa;
 }
+export interface CGPASemester {
+  semester: number;
+  sgpa: number;
+  credits: number;
+}
+
+export async function calculateCGPA(
+  semesters: CGPASemester[],
+  isLateralEntry: boolean = false
+): Promise<number> {
+  const response = await fetch(
+    `${API_URL}/calculate/cgpa`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        semesters,
+        isLateralEntry,
+      }),
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok || data.status !== "ok") {
+    throw new Error(
+      data.message || "Failed to calculate CGPA."
+    );
+  }
+
+  if (
+    typeof data.cgpa !== "number" ||
+    !Number.isFinite(data.cgpa) ||
+    data.cgpa < 0 ||
+    data.cgpa > 10
+  ) {
+    throw new Error("Invalid CGPA response from server.");
+  }
+
+  return data.cgpa;
+}
