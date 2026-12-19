@@ -11,6 +11,12 @@ import {
 } from "../../utils/cgpaValidation";
 
 const semesterOptions = [1, 2, 3, 4, 5, 6, 7, 8];
+interface SemesterResult {
+  semester: number;
+  sgpa: number;
+  credits: number;
+  cgpa: number;
+}
 
 export default function CGPAPage() {
   const nextId = useRef(2);
@@ -22,6 +28,8 @@ export default function CGPAPage() {
 
   const [isLateralEntry, setIsLateralEntry] = useState(false);
   const [cgpa, setCgpa] = useState<number | null>(null);
+  const [semesterResults, setSemesterResults] =
+  useState<SemesterResult[]>([]);
   const [submitted, setSubmitted] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -46,10 +54,10 @@ export default function CGPAPage() {
   }, 0);
 
   const resetResult = () => {
-    setCgpa(null);
-    setErrorMessage("");
-  };
-
+  setCgpa(null);
+  setSemesterResults([]);
+  setErrorMessage("");
+};
   const changeAdmissionType = (lateral: boolean) => {
     if (requestInProgress.current) return;
 
@@ -130,43 +138,66 @@ export default function CGPAPage() {
   };
 
   const handleCalculate = async () => {
-    if (requestInProgress.current) return;
+  if (requestInProgress.current) return;
 
-    setSubmitted(true);
-    resetResult();
+  setSubmitted(true);
+  resetResult();
 
-    if (!validation.isValid) return;
+  if (!validation.isValid) return;
 
-    requestInProgress.current = true;
-    setIsLoading(true);
+  requestInProgress.current = true;
+  setIsLoading(true);
 
-    try {
-      const payload = semesters.map((entry) => ({
+  try {
+    const payload = semesters
+      .map((entry) => ({
         semester: entry.semester,
         sgpa: Number(entry.sgpa),
         credits: Number(entry.credits),
-      }));
+      }))
+      .sort((a, b) => a.semester - b.semester);
 
-      const result = await calculateCGPA(
-        payload,
-        isLateralEntry
-      );
+    // Calculate overall CGPA using backend API
+    const result = await calculateCGPA(
+      payload,
+      isLateralEntry
+    );
 
-      setCgpa(result);
-    } catch (error) {
-      setErrorMessage(
-        error instanceof TypeError
-          ? "Unable to connect to the server. Please try again."
-          : error instanceof Error
-            ? error.message
-            : "Something went wrong. Please try again."
-      );
-    } finally {
-      requestInProgress.current = false;
-      setIsLoading(false);
-    }
-  };
+    // Calculate semester-wise cumulative results
+    let cumulativeCredits = 0;
+    let cumulativePoints = 0;
 
+    const results: SemesterResult[] = payload.map(
+      (entry) => {
+        cumulativeCredits += entry.credits;
+        cumulativePoints += entry.sgpa * entry.credits;
+
+        return {
+          semester: entry.semester,
+          sgpa: entry.sgpa,
+          credits: entry.credits,
+          cgpa: Number(
+            (cumulativePoints / cumulativeCredits).toFixed(2)
+          ),
+        };
+      }
+    );
+
+    setCgpa(result);
+    setSemesterResults(results);
+  } catch (error) {
+    setErrorMessage(
+      error instanceof TypeError
+        ? "Unable to connect to the server. Please try again."
+        : error instanceof Error
+          ? error.message
+          : "Something went wrong. Please try again."
+    );
+  } finally {
+    requestInProgress.current = false;
+    setIsLoading(false);
+  }
+};
   const inputClass = (hasError: boolean) =>
     `w-full min-w-0 rounded-lg border p-3 text-slate-800
     outline-none transition focus:ring-2 ${
@@ -561,6 +592,64 @@ export default function CGPAPage() {
         </footer>
 
       </div>
+      {cgpa !== null && semesterResults.length > 0 && (
+  <section className="space-y-5 rounded-2xl bg-white p-6 shadow-sm">
+
+    <div>
+      <h2 className="text-xl font-bold text-slate-800">
+        Semester-wise CGPA Results
+      </h2>
+
+      <p className="mt-1 text-sm text-slate-500">
+        View your cumulative academic performance
+        after each entered semester.
+      </p>
+    </div>
+
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {semesterResults.map((entry) => (
+        <div
+          key={entry.semester}
+          className="rounded-xl border border-blue-100 bg-blue-50 p-5"
+        >
+          <p className="font-semibold text-blue-900">
+            Semester {entry.semester}
+          </p>
+
+          <p className="mt-3 text-sm text-slate-500">
+            Cumulative CGPA
+          </p>
+
+          <p className="mt-1 text-3xl font-bold text-blue-900">
+            {entry.cgpa.toFixed(2)}
+          </p>
+
+          <div className="mt-4 flex justify-between border-t border-blue-200 pt-3 text-sm text-slate-600">
+            <span>SGPA: {entry.sgpa.toFixed(2)}</span>
+            <span>Credits: {entry.credits}</span>
+          </div>
+        </div>
+      ))}
+    </div>
+
+    <div className="rounded-xl bg-slate-100 p-4 text-sm text-slate-600">
+      <p>
+        Total semesters calculated: {semesterResults.length}
+      </p>
+
+      <p className="mt-1">
+        Total credits: {totalCredits}
+      </p>
+    </div>
+
+    <p className="text-xs text-slate-500">
+      CGPA is calculated using credit-weighted semester
+      SGPAs. Results based on rounded SGPAs may differ
+      slightly from official university results.
+    </p>
+
+  </section>
+)}
     </main>
   );
 }
