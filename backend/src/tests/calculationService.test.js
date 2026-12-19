@@ -122,18 +122,54 @@ test("Should reject non-string grades", () => {
 // Test 10: Reject duplicate semesters
 test("Should reject duplicate semester numbers", () => {
     const semesters = [
-        {
-            semester: 1,
-            subjects: [{ credits: 4, grade: "S" }]
-        },
-        {
-            semester: 1,
-            subjects: [{ credits: 3, grade: "A" }]
-        }
+        { semester: 1, sgpa: 8.5, credits: 22 },
+        { semester: 1, sgpa: 9.0, credits: 24 }
     ];
 
     assert.throws(
         () => calculateCGPA(semesters),
-        /Duplicate semester number/
+        /Duplicate semester/
+    );
+});
+
+
+
+test("CGPA using semester SGPA and credits", () => {
+    const semesters = [
+        { semester: 1, sgpa: 8.5, credits: 22 },
+        { semester: 2, sgpa: 9.0, credits: 24 }
+    ];
+
+    assert.equal(calculateCGPA(semesters), 8.76);
+});
+
+test("CGPA using mixed input formats", () => {
+    const semesters = [
+        {
+            semester: 1,
+            sgpa: 8.5,
+            credits: 22
+        },
+        {
+            semester: 2,
+            subjects: [
+                { name: "Mathematics", credits: 4, grade: "S" },
+                { name: "Physics", credits: 4, grade: "A" }
+            ]
+        }
+    ];
+
+    assert.equal(calculateCGPA(semesters), 8.70);
+});
+
+test("Reject duplicate semester numbers", () => {
+    const semesters = [
+        { semester: 1, sgpa: 8.5, credits: 22 },
+        { semester: 1, sgpa: 9.0, credits: 24 }
+    ];
+
+    assert.throws(
+        () => calculateCGPA(semesters),
+        /Duplicate semester/
     );
 });
