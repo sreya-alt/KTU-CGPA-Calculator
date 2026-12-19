@@ -8,6 +8,7 @@ import ResultCard from "../../components/ResultCard";
 import SubjectInputForm from "../../components/SubjectInputForm";
 import type { Subject } from "../../components/SubjectInputForm";
 import { validateSubjects } from "../../utils/validation";
+import { calculateSGPA } from "../../utils/api";
 
 function SGPAContent() {
   const searchParams = useSearchParams();
@@ -31,15 +32,26 @@ function SGPAForm({ semester }: { semester: string | null }) {
   ]);
 
   const [submitted, setSubmitted] = useState(false);
-  const [statusMessage, setStatusMessage] = useState("");
+  const [sgpa, setSgpa] = useState<number | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
   const nextId = useRef(2);
+  const requestInProgress = useRef(false);
 
   // Validate current subject details
   const validation = validateSubjects(subjects);
 
+  // Clear outdated results and API errors
+  function resetResult() {
+    setSgpa(null);
+    setErrorMessage("");
+  }
+
   // Add a new subject
   function addSubject() {
+    if (requestInProgress.current) return;
+
     const newSubject: Subject = {
       id: nextId.current++,
       name: "",
@@ -49,11 +61,13 @@ function SGPAForm({ semester }: { semester: string | null }) {
     };
 
     setSubjects((previous) => [...previous, newSubject]);
-    setStatusMessage("");
+    resetResult();
   }
 
   // Update subject details
   function updateSubject(updatedSubject: Subject) {
+    if (requestInProgress.current) return;
+
     setSubjects((previous) =>
       previous.map((subject) =>
         subject.id === updatedSubject.id
@@ -62,18 +76,20 @@ function SGPAForm({ semester }: { semester: string | null }) {
       )
     );
 
-    setStatusMessage("");
+    resetResult();
   }
 
   // Remove a subject
   function removeSubject(id: number) {
+    if (requestInProgress.current) return;
+
     setSubjects((previous) =>
       previous.length > 1
         ? previous.filter((subject) => subject.id !== id)
         : previous
     );
 
-    setStatusMessage("");
+    resetResult();
   }
 
   // Calculate total credits
@@ -87,18 +103,40 @@ function SGPAForm({ semester }: { semester: string | null }) {
       : total;
   }, 0);
 
-  // Handle Calculate SGPA button
-  function handleCalculate() {
+  // Send subject details to the backend API
+  async function handleCalculate() {
+    if (requestInProgress.current) return;
+
     setSubmitted(true);
-    setStatusMessage("");
+    resetResult();
 
     if (!isValidSemester || !validation.isValid) {
       return;
     }
 
-    setStatusMessage(
-      "All subject details are valid. SGPA calculation will be available after backend API integration."
-    );
+    requestInProgress.current = true;
+    setIsLoading(true);
+
+    try {
+      const result = await calculateSGPA(subjects);
+
+      setSgpa(result);
+    } catch (error) {
+      if (error instanceof TypeError) {
+        setErrorMessage(
+          "Unable to connect to the backend server. Please check your connection and try again."
+        );
+      } else {
+        setErrorMessage(
+          error instanceof Error
+            ? error.message
+            : "Unable to calculate SGPA. Please try again."
+        );
+      }
+    } finally {
+      requestInProgress.current = false;
+      setIsLoading(false);
+    }
   }
 
   return (
@@ -213,65 +251,103 @@ function SGPAForm({ semester }: { semester: string | null }) {
 
               <form
                 noValidate
+                aria-busy={isLoading}
                 onSubmit={(event) => {
                   event.preventDefault();
-                  handleCalculate();
+                  void handleCalculate();
                 }}
                 className="mt-5 space-y-4"
               >
 
-                {/* Dynamic Subject Input Forms */}
-                {subjects.map((subject, index) => (
-                  <SubjectInputForm
-                    key={subject.id}
-                    subject={subject}
-                    index={index}
-                    onChange={updateSubject}
-                    onRemove={() => removeSubject(subject.id)}
-                    canRemove={subjects.length > 1}
-                    errors={
-                      submitted
-                        ? validation.subjectErrors[subject.id]
-                        : undefined
-                    }
-                  />
-                ))}
-
-                {/* Add Subject Button */}
-                <button
-                  type="button"
-                  onClick={addSubject}
-                  className="w-full rounded-xl border-2 border-dashed border-blue-300 bg-blue-50 px-4 py-3 font-semibold text-blue-900 transition hover:bg-blue-100"
+                <fieldset
+                  disabled={isLoading}
+                  className="min-w-0 space-y-4"
                 >
-                  + Add Subject
-                </button>
 
-                {/* Validation Error Summary */}
-                {submitted && !validation.isValid && (
-                  <div
-                    role="alert"
-                    className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+                  {/* Dynamic Subject Input Forms */}
+                  {subjects.map((subject, index) => (
+                    <SubjectInputForm
+                      key={subject.id}
+                      subject={subject}
+                      index={index}
+                      onChange={updateSubject}
+                      onRemove={() => removeSubject(subject.id)}
+                      canRemove={subjects.length > 1}
+                      errors={
+                        submitted
+                          ? validation.subjectErrors[subject.id]
+                          : undefined
+                      }
+                    />
+                  ))}
+
+                  {/* Add Subject Button */}
+                  <button
+                    type="button"
+                    onClick={addSubject}
+                    className="w-full rounded-xl border-2 border-dashed border-blue-300 bg-blue-50 px-4 py-3 font-semibold text-blue-900 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    {validation.formError ||
-                      "Please correct the highlighted fields before calculating SGPA."}
-                  </div>
-                )}
+                    + Add Subject
+                  </button>
 
-                {/* Calculate SGPA Button */}
-                <button
-                  type="submit"
-                  className="w-full rounded-xl bg-blue-900 px-6 py-4 font-semibold text-white shadow-sm transition hover:bg-blue-800 active:scale-[0.99]"
-                >
-                  Calculate SGPA
-                </button>
+                  {/* Validation Error Summary */}
+                  {submitted && !validation.isValid && (
+                    <div
+                      role="alert"
+                      className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+                    >
+                      {validation.formError ||
+                        "Please correct the highlighted fields before calculating SGPA."}
+                    </div>
+                  )}
 
-                {/* Validation Status */}
-                {statusMessage && (
+                  {/* Calculate SGPA Button */}
+                  <button
+                    type="submit"
+                    disabled={isLoading}
+                    className="flex w-full items-center justify-center gap-3 rounded-xl bg-blue-900 px-6 py-4 font-semibold text-white shadow-sm transition hover:bg-blue-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {isLoading && (
+                      <span
+                        aria-hidden="true"
+                        className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white"
+                      />
+                    )}
+
+                    {isLoading
+                      ? "Calculating..."
+                      : "Calculate SGPA"}
+                  </button>
+
+                </fieldset>
+
+                {/* Loading Status */}
+                {isLoading && (
                   <div
                     role="status"
                     className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800"
                   >
-                    {statusMessage}
+                    Calculating your SGPA. Please wait...
+                  </div>
+                )}
+
+                {/* API Error Message */}
+                {errorMessage && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+                  >
+                    {errorMessage}
+                  </div>
+                )}
+
+                {/* Calculation Success Message */}
+                {sgpa !== null && !isLoading && (
+                  <div
+                    role="status"
+                    className="rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700"
+                  >
+                    SGPA calculated successfully!
                   </div>
                 )}
 
@@ -281,7 +357,7 @@ function SGPAForm({ semester }: { semester: string | null }) {
             {/* SGPA Result */}
             <ResultCard
               type="SGPA"
-              value={null}
+              value={sgpa}
               semester={semester}
             />
 
