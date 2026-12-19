@@ -12,11 +12,10 @@ import { calculateSGPA } from "../../utils/api";
 
 function SGPAContent() {
   const searchParams = useSearchParams();
-  const semester = searchParams.get("semester");
+  const semester = searchParams.get("semester") ?? "1";
 
   return <SGPAForm key={semester} semester={semester} />;
 }
-
 function SGPAForm({ semester }: { semester: string | null }) {
   const isValidSemester =
     semester !== null && /^[1-8]$/.test(semester);
