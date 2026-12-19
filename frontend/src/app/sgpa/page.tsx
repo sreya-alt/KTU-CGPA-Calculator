@@ -8,7 +8,7 @@ import ResultCard from "../../components/ResultCard";
 import SubjectInputForm from "../../components/SubjectInputForm";
 import type { Subject } from "../../components/SubjectInputForm";
 import { validateSubjects } from "../../utils/validation";
-import { calculateSGPA } from "../../utils/api";
+import { calculateSGPA, saveSemester } from "../../utils/api";
 
 function SGPAContent() {
   const searchParams = useSearchParams();
@@ -86,16 +86,25 @@ function SGPAForm({ semester }: { semester: string | null }) {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
+  // Database saving states
+  const [isSaving, setIsSaving] = useState(false);
+  const [savedId, setSavedId] = useState<number | null>(null);
+  const [saveError, setSaveError] = useState("");
+
   const nextId = useRef(2);
   const requestInProgress = useRef(false);
+
+  const isBusy = isLoading || isSaving;
 
   // Validate current subject details
   const validation = validateSubjects(subjects);
 
-  // Clear outdated results and API errors
+  // Clear outdated calculation and saving results
   function resetResult() {
     setSgpa(null);
     setErrorMessage("");
+    setSavedId(null);
+    setSaveError("");
   }
 
   // Add a new subject
@@ -153,12 +162,14 @@ function SGPAForm({ semester }: { semester: string | null }) {
       : total;
   }, 0);
 
-  // Send subject details to the backend API
+  // Calculate SGPA using backend API
   async function handleCalculate() {
     if (requestInProgress.current) return;
 
     setSubmitted(true);
-    resetResult();
+    setSgpa(null);
+    setErrorMessage("");
+    setSaveError("");
 
     if (!isValidSemester || !validation.isValid) {
       return;
@@ -186,6 +197,48 @@ function SGPAForm({ semester }: { semester: string | null }) {
     } finally {
       requestInProgress.current = false;
       setIsLoading(false);
+    }
+  }
+
+  // Save semester result to the database
+  async function handleSave() {
+    if (
+      requestInProgress.current ||
+      !isValidSemester ||
+      !validation.isValid ||
+      sgpa === null ||
+      savedId !== null
+    ) {
+      return;
+    }
+
+    requestInProgress.current = true;
+    setIsSaving(true);
+    setSaveError("");
+
+    try {
+      const result = await saveSemester(
+        Number(semester),
+        subjects,
+        "2019"
+      );
+
+      setSavedId(result.id);
+    } catch (error) {
+      if (error instanceof TypeError) {
+        setSaveError(
+          "Unable to connect to the backend server. Please try again."
+        );
+      } else {
+        setSaveError(
+          error instanceof Error
+            ? error.message
+            : "Unable to save the result. Please try again."
+        );
+      }
+    } finally {
+      requestInProgress.current = false;
+      setIsSaving(false);
     }
   }
 
@@ -301,7 +354,7 @@ function SGPAForm({ semester }: { semester: string | null }) {
 
               <form
                 noValidate
-                aria-busy={isLoading}
+                aria-busy={isBusy}
                 onSubmit={(event) => {
                   event.preventDefault();
                   void handleCalculate();
@@ -310,7 +363,7 @@ function SGPAForm({ semester }: { semester: string | null }) {
               >
 
                 <fieldset
-                  disabled={isLoading}
+                  disabled={isBusy}
                   className="min-w-0 space-y-4"
                 >
 
@@ -354,7 +407,7 @@ function SGPAForm({ semester }: { semester: string | null }) {
                   {/* Calculate SGPA Button */}
                   <button
                     type="submit"
-                    disabled={isLoading}
+                    disabled={isBusy}
                     className="flex w-full items-center justify-center gap-3 rounded-xl bg-blue-900 px-6 py-4 font-semibold text-white shadow-sm transition hover:bg-blue-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {isLoading && (
@@ -410,6 +463,87 @@ function SGPAForm({ semester }: { semester: string | null }) {
               value={sgpa}
               semester={semester}
             />
+
+            {/* Save Semester Result */}
+            {sgpa !== null && !isLoading && (
+              <section
+                aria-busy={isSaving}
+                className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+              >
+                <h2 className="text-xl font-bold text-slate-800">
+                  Save Semester Result
+                </h2>
+
+                <p className="mt-2 text-sm text-slate-500">
+                  Save your semester performance for future reference.
+                </p>
+
+                {/* Save Result Button */}
+                <button
+                  type="button"
+                  onClick={() => void handleSave()}
+                  disabled={isBusy || savedId !== null}
+                  className={`mt-5 flex w-full items-center justify-center gap-3 rounded-xl px-6 py-4 font-semibold text-white shadow-sm transition disabled:cursor-not-allowed ${
+                    savedId !== null
+                      ? "bg-green-700"
+                      : "bg-blue-900 hover:bg-blue-800 disabled:opacity-60"
+                  }`}
+                >
+                  {isSaving && (
+                    <span
+                      aria-hidden="true"
+                      className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white"
+                    />
+                  )}
+
+                  {isSaving
+                    ? "Saving..."
+                    : savedId !== null
+                      ? "✓ Result Saved"
+                      : "Save Result"}
+                </button>
+
+                {/* Saving Status */}
+                {isSaving && (
+                  <div
+                    role="status"
+                    className="mt-4 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800"
+                  >
+                    Saving your semester result. Please wait...
+                  </div>
+                )}
+
+                {/* Save Success Message */}
+                {savedId !== null && (
+                  <div
+                    role="status"
+                    className="mt-4 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700"
+                  >
+                    <p className="font-semibold">
+                      Semester result saved successfully!
+                    </p>
+
+                    <p className="mt-1">
+                      Your result has been stored in the database.
+                    </p>
+
+                    <p className="mt-2 text-xs">
+                      Record ID: {savedId}
+                    </p>
+                  </div>
+                )}
+
+                {/* Save Error Message */}
+                {saveError && (
+                  <div
+                    role="alert"
+                    className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+                  >
+                    {saveError}
+                  </div>
+                )}
+              </section>
+            )}
 
           </div>
         ) : (
