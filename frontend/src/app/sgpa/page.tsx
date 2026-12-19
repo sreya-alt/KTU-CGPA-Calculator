@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation";
 import ResultCard from "../../components/ResultCard";
 import SubjectInputForm from "../../components/SubjectInputForm";
 import type { Subject } from "../../components/SubjectInputForm";
+import { validateSubjects } from "../../utils/validation";
 
 function SGPAContent() {
   const searchParams = useSearchParams();
@@ -29,7 +30,13 @@ function SGPAForm({ semester }: { semester: string | null }) {
     },
   ]);
 
+  const [submitted, setSubmitted] = useState(false);
+  const [statusMessage, setStatusMessage] = useState("");
+
   const nextId = useRef(2);
+
+  // Validate current subject details
+  const validation = validateSubjects(subjects);
 
   // Add a new subject
   function addSubject() {
@@ -42,6 +49,7 @@ function SGPAForm({ semester }: { semester: string | null }) {
     };
 
     setSubjects((previous) => [...previous, newSubject]);
+    setStatusMessage("");
   }
 
   // Update subject details
@@ -53,6 +61,8 @@ function SGPAForm({ semester }: { semester: string | null }) {
           : subject
       )
     );
+
+    setStatusMessage("");
   }
 
   // Remove a subject
@@ -62,6 +72,8 @@ function SGPAForm({ semester }: { semester: string | null }) {
         ? previous.filter((subject) => subject.id !== id)
         : previous
     );
+
+    setStatusMessage("");
   }
 
   // Calculate total credits
@@ -74,6 +86,20 @@ function SGPAForm({ semester }: { semester: string | null }) {
       ? total + credits
       : total;
   }, 0);
+
+  // Handle Calculate SGPA button
+  function handleCalculate() {
+    setSubmitted(true);
+    setStatusMessage("");
+
+    if (!isValidSemester || !validation.isValid) {
+      return;
+    }
+
+    setStatusMessage(
+      "All subject details are valid. SGPA calculation will be available after backend API integration."
+    );
+  }
 
   return (
     <main className="min-h-screen bg-slate-100 p-4 sm:p-6">
@@ -172,7 +198,6 @@ function SGPAForm({ semester }: { semester: string | null }) {
                   Credits entered
                 </p>
               </section>
-
             </div>
 
             {/* Subject Details */}
@@ -186,9 +211,16 @@ function SGPAForm({ semester }: { semester: string | null }) {
                 Enter your subject grades and credits.
               </p>
 
-              {/* Dynamic Subject Input Forms */}
-              <div className="mt-5 space-y-4">
+              <form
+                noValidate
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  handleCalculate();
+                }}
+                className="mt-5 space-y-4"
+              >
 
+                {/* Dynamic Subject Input Forms */}
                 {subjects.map((subject, index) => (
                   <SubjectInputForm
                     key={subject.id}
@@ -197,6 +229,11 @@ function SGPAForm({ semester }: { semester: string | null }) {
                     onChange={updateSubject}
                     onRemove={() => removeSubject(subject.id)}
                     canRemove={subjects.length > 1}
+                    errors={
+                      submitted
+                        ? validation.subjectErrors[subject.id]
+                        : undefined
+                    }
                   />
                 ))}
 
@@ -209,7 +246,36 @@ function SGPAForm({ semester }: { semester: string | null }) {
                   + Add Subject
                 </button>
 
-              </div>
+                {/* Validation Error Summary */}
+                {submitted && !validation.isValid && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+                  >
+                    {validation.formError ||
+                      "Please correct the highlighted fields before calculating SGPA."}
+                  </div>
+                )}
+
+                {/* Calculate SGPA Button */}
+                <button
+                  type="submit"
+                  className="w-full rounded-xl bg-blue-900 px-6 py-4 font-semibold text-white shadow-sm transition hover:bg-blue-800 active:scale-[0.99]"
+                >
+                  Calculate SGPA
+                </button>
+
+                {/* Validation Status */}
+                {statusMessage && (
+                  <div
+                    role="status"
+                    className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800"
+                  >
+                    {statusMessage}
+                  </div>
+                )}
+
+              </form>
             </section>
 
             {/* SGPA Result */}
@@ -259,4 +325,3 @@ export default function SGPAPage() {
     </Suspense>
   );
 }
-
