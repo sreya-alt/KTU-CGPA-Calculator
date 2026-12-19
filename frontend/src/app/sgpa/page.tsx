@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { Suspense, useState, useRef } from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import ResultCard from "../../components/ResultCard";
 import SubjectInputForm from "../../components/SubjectInputForm";
 import type { Subject } from "../../components/SubjectInputForm";
@@ -12,11 +12,61 @@ import { calculateSGPA } from "../../utils/api";
 
 function SGPAContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
+
   const semester = searchParams.get("semester");
 
-  return <SGPAForm key={semester} semester={semester} />;
-}
+  const isValidSemester =
+    semester !== null && /^[1-8]$/.test(semester);
 
+  return (
+    <div className="min-h-screen bg-slate-100">
+      <div className="mx-auto max-w-5xl px-4 pt-6 sm:px-6">
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <label
+            htmlFor="semester-select"
+            className="text-lg font-bold text-blue-900"
+          >
+            Select Semester
+          </label>
+
+          <select
+            id="semester-select"
+            value={isValidSemester ? semester : ""}
+            onChange={(event) => {
+              const selected = event.target.value;
+
+              router.push(
+                selected
+                  ? `/sgpa?semester=${selected}`
+                  : "/sgpa"
+              );
+            }}
+            className="mt-3 w-full rounded-xl border border-slate-300 bg-white p-3 text-slate-800 focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+          >
+            <option value="">Choose your semester</option>
+
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => (
+              <option key={sem} value={sem}>
+                Semester {sem}
+              </option>
+            ))}
+          </select>
+        </section>
+      </div>
+
+      {isValidSemester ? (
+        <SGPAForm key={semester} semester={semester} />
+      ) : (
+        <div className="mx-auto max-w-5xl p-6">
+          <p className="rounded-xl bg-blue-50 p-5 text-center text-blue-900">
+            Please select your semester to calculate SGPA.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
 function SGPAForm({ semester }: { semester: string | null }) {
   const isValidSemester =
     semester !== null && /^[1-8]$/.test(semester);
