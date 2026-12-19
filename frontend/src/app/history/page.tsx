@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   History,
   ArrowLeft,
@@ -13,11 +13,14 @@ import {
   ChevronDown,
   ChevronUp,
   AlertCircle,
+  Trash2,
+  CheckCircle,
 } from "lucide-react";
 
 import {
   getAllSemesters,
   getSemesterById,
+  deleteSemester,
 } from "../../utils/api";
 
 import type {
@@ -25,6 +28,13 @@ import type {
   SavedSemesterDetails,
 } from "../../utils/api";
 
+// Configurable development-only test record.
+// Deletion is disabled by default.
+const TEST_RECORD_ID = Number(
+  process.env.NEXT_PUBLIC_DELETE_TEST_RECORD_ID || "0"
+);
+
+// Format saved date
 function formatDate(date: string) {
   return new Date(date).toLocaleDateString("en-IN", {
     day: "numeric",
@@ -33,6 +43,7 @@ function formatDate(date: string) {
   });
 }
 
+// Handle API errors
 function getErrorMessage(error: unknown) {
   if (error instanceof TypeError) {
     return "Unable to connect to the backend server. Please check your connection.";
@@ -43,10 +54,18 @@ function getErrorMessage(error: unknown) {
     : "Something went wrong. Please try again.";
 }
 
+// ==========================================
+// Semester Result Card
+// ==========================================
+
 function SemesterCard({
   result,
+  onDeleted,
+  onDeletingChange,
 }: {
   result: SavedSemester;
+  onDeleted: (id: number) => void;
+  onDeletingChange: (value: boolean) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
 
@@ -56,8 +75,25 @@ function SemesterCard({
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
+  // Delete result states
+  const [showConfirmation, setShowConfirmation] =
+    useState(false);
+
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+
+  const deleteInProgress = useRef(false);
+
+  // Development-only deletion restriction
+  const canDelete =
+    process.env.NODE_ENV === "development" &&
+    Number.isInteger(TEST_RECORD_ID) &&
+    TEST_RECORD_ID > 0 &&
+    result.id === TEST_RECORD_ID;
+
+  // Retrieve subject details
   async function handleViewDetails() {
-    if (isLoading) return;
+    if (isLoading || isDeleting) return;
 
     if (expanded) {
       setExpanded(false);
@@ -81,6 +117,34 @@ function SemesterCard({
     }
   }
 
+  // Delete semester result
+  async function handleDelete() {
+    if (
+      !canDelete ||
+      deleteInProgress.current ||
+      !showConfirmation ||
+      isLoading
+    ) {
+      return;
+    }
+
+    deleteInProgress.current = true;
+    setIsDeleting(true);
+    onDeletingChange(true);
+    setDeleteError("");
+
+    try {
+      await deleteSemester(result.id);
+      onDeleted(result.id);
+    } catch (error) {
+      setDeleteError(getErrorMessage(error));
+    } finally {
+      deleteInProgress.current = false;
+      setIsDeleting(false);
+      onDeletingChange(false);
+    }
+  }
+
   return (
     <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
 
@@ -101,6 +165,12 @@ function SemesterCard({
             <p className="mt-1 text-sm text-slate-500">
               KTU {result.scheme} Scheme
             </p>
+
+            {canDelete && (
+              <span className="mt-2 inline-block rounded-md bg-amber-100 px-2 py-1 text-xs font-medium text-amber-800">
+                Development Test Record
+              </span>
+            )}
           </div>
         </div>
 
@@ -155,15 +225,20 @@ function SemesterCard({
         </div>
       </div>
 
-      {/* View Details Button */}
-      <div className="border-t border-slate-100 px-5 py-4 sm:px-6">
+      {/* Action Buttons */}
+      <div className="space-y-3 border-t border-slate-100 px-5 py-4 sm:px-6">
 
+        {/* View Subject Details */}
         <button
           type="button"
           onClick={() => void handleViewDetails()}
-          disabled={isLoading}
+          disabled={isLoading || isDeleting}
           aria-expanded={expanded}
-          aria-controls={`semester-details-${result.id}`}
+          aria-controls={
+            expanded
+              ? `semester-details-${result.id}`
+              : undefined
+          }
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-900 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isLoading
@@ -178,6 +253,121 @@ function SemesterCard({
             <ChevronDown size={18} aria-hidden="true" />
           )}
         </button>
+
+        {/* Delete Result Button */}
+        {canDelete && !showConfirmation && (
+          <button
+            type="button"
+            disabled={isLoading || isDeleting}
+            onClick={() => {
+              setDeleteError("");
+              setShowConfirmation(true);
+            }}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <Trash2 size={18} aria-hidden="true" />
+            Delete Result
+          </button>
+        )}
+
+        {/* Delete Confirmation */}
+        {canDelete && showConfirmation && (
+          <section
+            aria-labelledby={`delete-title-${result.id}`}
+            aria-busy={isDeleting}
+            className="rounded-xl border border-red-200 bg-red-50 p-5"
+          >
+
+            <div className="flex items-center gap-2">
+              <AlertCircle
+                size={22}
+                className="text-red-700"
+                aria-hidden="true"
+              />
+
+              <h3
+                id={`delete-title-${result.id}`}
+                className="font-bold text-red-800"
+              >
+                Delete Semester Result?
+              </h3>
+            </div>
+
+            <p className="mt-3 text-sm text-red-700">
+              Are you sure you want to permanently delete
+              Semester {result.semester}?
+            </p>
+
+            <p className="mt-2 text-sm text-red-700">
+              Record ID: {result.id}
+            </p>
+
+            <p className="mt-2 text-sm font-medium text-red-800">
+              This action cannot be undone.
+            </p>
+
+            <div className="mt-5 flex flex-wrap justify-end gap-3">
+
+              {/* Cancel Button */}
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => {
+                  setShowConfirmation(false);
+                  setDeleteError("");
+                }}
+                className="rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-60"
+              >
+                Cancel
+              </button>
+
+              {/* Confirm Delete Button */}
+              <button
+                type="button"
+                disabled={isDeleting || isLoading}
+                onClick={() => void handleDelete()}
+                className="inline-flex items-center gap-2 rounded-lg bg-red-700 px-5 py-2 text-sm font-semibold text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isDeleting ? (
+                  <RefreshCw
+                    size={16}
+                    className="animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Trash2
+                    size={16}
+                    aria-hidden="true"
+                  />
+                )}
+
+                {isDeleting
+                  ? "Deleting..."
+                  : "Confirm Delete"}
+              </button>
+
+            </div>
+
+            {isDeleting && (
+              <p
+                role="status"
+                className="mt-3 text-sm text-red-700"
+              >
+                Deleting semester result...
+              </p>
+            )}
+
+            {deleteError && (
+              <div
+                role="alert"
+                className="mt-4 rounded-lg border border-red-300 bg-white p-3 text-sm text-red-700"
+              >
+                {deleteError}
+              </div>
+            )}
+
+          </section>
+        )}
       </div>
 
       {/* Expanded Subject Details */}
@@ -298,6 +488,10 @@ function SemesterCard({
   );
 }
 
+// ==========================================
+// Semester History Page
+// ==========================================
+
 export default function HistoryPage() {
   const [semesters, setSemesters] =
     useState<SavedSemester[]>([]);
@@ -305,6 +499,9 @@ export default function HistoryPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+
+  const [successMessage, setSuccessMessage] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Retrieve saved semester results
   useEffect(() => {
@@ -335,10 +532,24 @@ export default function HistoryPage() {
     };
   }, [refreshKey]);
 
+  // Update history after successful deletion
+  function handleDeleted(id: number) {
+    setSemesters((previous) =>
+      previous.filter((result) => result.id !== id)
+    );
+
+    setSuccessMessage(
+      "Semester result deleted successfully."
+    );
+  }
+
   // Refresh saved results
   function handleRefresh() {
+    if (isDeleting) return;
+
     setIsLoading(true);
     setErrorMessage("");
+    setSuccessMessage("");
     setRefreshKey((previous) => previous + 1);
   }
 
@@ -394,8 +605,10 @@ export default function HistoryPage() {
           />
 
           <p>
-            This development version displays results from
-            the shared project database.
+            This version displays results from the shared
+            project database. Deletion through the interface
+            is disabled by default and is available only for
+            a configured development test record.
           </p>
         </div>
 
@@ -458,7 +671,7 @@ export default function HistoryPage() {
           <button
             type="button"
             onClick={handleRefresh}
-            disabled={isLoading}
+            disabled={isLoading || isDeleting}
             className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-blue-900 shadow-sm transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <RefreshCw
@@ -470,6 +683,21 @@ export default function HistoryPage() {
             Refresh
           </button>
         </div>
+
+        {/* Delete Success Message */}
+        {successMessage && (
+          <div
+            role="status"
+            className="mb-5 flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-sm font-semibold text-green-700"
+          >
+            <CheckCircle
+              size={22}
+              aria-hidden="true"
+            />
+
+            {successMessage}
+          </div>
+        )}
 
         {/* Loading State */}
         {isLoading && (
@@ -551,6 +779,8 @@ export default function HistoryPage() {
                 <SemesterCard
                   key={result.id}
                   result={result}
+                  onDeleted={handleDeleted}
+                  onDeletingChange={setIsDeleting}
                 />
               ))}
             </div>
