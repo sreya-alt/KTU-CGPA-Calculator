@@ -8,12 +8,14 @@ import {
   Home,
   Calculator,
   ChartNoAxesCombined,
+  History,
 } from "lucide-react";
 
 const links = [
   { name: "Home", href: "/", icon: Home },
   { name: "SGPA", href: "/sgpa", icon: Calculator },
   { name: "CGPA", href: "/cgpa", icon: ChartNoAxesCombined },
+  { name: "History", href: "/history", icon: History },
 ];
 
 export default function Navbar() {
@@ -32,6 +34,7 @@ export default function Navbar() {
             <h1 className="text-xl font-bold text-blue-950">
               KTU Scholar
             </h1>
+
             <p className="text-xs text-slate-500">
               Academic Calculator
             </p>
