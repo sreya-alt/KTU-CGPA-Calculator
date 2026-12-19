@@ -1,6 +1,8 @@
 
 "use client";
 
+import type { SubjectErrors } from "../utils/validation";
+
 export const GRADES = [
   "S", "A+", "A", "B+", "B", "C+", "C",
   "D", "P", "LP", "F", "FE", "I",
@@ -20,6 +22,7 @@ interface SubjectInputFormProps {
   onChange: (subject: Subject) => void;
   onRemove: () => void;
   canRemove: boolean;
+  errors?: SubjectErrors;
 }
 
 export default function SubjectInputForm({
@@ -28,7 +31,24 @@ export default function SubjectInputForm({
   onChange,
   onRemove,
   canRemove,
+  errors = {},
 }: SubjectInputFormProps) {
+
+  const inputClass =
+    "mt-2 w-full rounded-lg border bg-white p-3 text-slate-800 outline-none transition disabled:bg-slate-200";
+
+  function getInputClass(error?: string) {
+    return `${inputClass} ${
+      error
+        ? "border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-100"
+        : "border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+    }`;
+  }
+
+  const nameErrorId = `subject-${subject.id}-name-error`;
+  const creditsErrorId = `subject-${subject.id}-credits-error`;
+  const gradeErrorId = `subject-${subject.id}-grade-error`;
+
   return (
     <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
 
@@ -49,10 +69,16 @@ export default function SubjectInputForm({
       </div>
 
       {/* Subject Name */}
-      <label className="block text-sm font-medium text-slate-700">
-        Subject Name
+      <div>
+        <label
+          htmlFor={`subject-${subject.id}-name`}
+          className="block text-sm font-medium text-slate-700"
+        >
+          Subject Name
+        </label>
 
         <input
+          id={`subject-${subject.id}-name`}
           type="text"
           placeholder="e.g. Engineering Mathematics"
           value={subject.name}
@@ -62,9 +88,22 @@ export default function SubjectInputForm({
               name: e.target.value,
             })
           }
-          className="mt-2 w-full rounded-lg border border-slate-300 bg-white p-3 text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+          aria-invalid={Boolean(errors.name)}
+          aria-describedby={
+            errors.name ? nameErrorId : undefined
+          }
+          className={getInputClass(errors.name)}
         />
-      </label>
+
+        {errors.name && (
+          <p
+            id={nameErrorId}
+            className="mt-1 text-sm text-red-600"
+          >
+            {errors.name}
+          </p>
+        )}
+      </div>
 
       {/* Credit-bearing Course */}
       <label className="mt-4 flex items-center gap-2 text-sm text-slate-700">
@@ -86,10 +125,17 @@ export default function SubjectInputForm({
       {/* Credits and Grade */}
       <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
 
-        <label className="block text-sm font-medium text-slate-700">
-          Credits
+        {/* Credits */}
+        <div>
+          <label
+            htmlFor={`subject-${subject.id}-credits`}
+            className="block text-sm font-medium text-slate-700"
+          >
+            Credits
+          </label>
 
           <input
+            id={`subject-${subject.id}-credits`}
             type="number"
             min="0"
             step="any"
@@ -106,14 +152,42 @@ export default function SubjectInputForm({
                 credits: e.target.value,
               })
             }
-            className="mt-2 w-full rounded-lg border border-slate-300 bg-white p-3 text-slate-800 outline-none focus:border-blue-500 disabled:bg-slate-200"
+            aria-invalid={
+              subject.isCreditCourse && Boolean(errors.credits)
+            }
+            aria-describedby={
+              subject.isCreditCourse && errors.credits
+                ? creditsErrorId
+                : undefined
+            }
+            className={getInputClass(
+              subject.isCreditCourse
+                ? errors.credits
+                : undefined
+            )}
           />
-        </label>
 
-        <label className="block text-sm font-medium text-slate-700">
-          Grade
+          {subject.isCreditCourse && errors.credits && (
+            <p
+              id={creditsErrorId}
+              className="mt-1 text-sm text-red-600"
+            >
+              {errors.credits}
+            </p>
+          )}
+        </div>
+
+        {/* Grade */}
+        <div>
+          <label
+            htmlFor={`subject-${subject.id}-grade`}
+            className="block text-sm font-medium text-slate-700"
+          >
+            Grade
+          </label>
 
           <select
+            id={`subject-${subject.id}-grade`}
             value={
               subject.isCreditCourse
                 ? subject.grade
@@ -126,7 +200,19 @@ export default function SubjectInputForm({
                 grade: e.target.value,
               })
             }
-            className="mt-2 w-full rounded-lg border border-slate-300 bg-white p-3 text-slate-800 outline-none focus:border-blue-500 disabled:bg-slate-200"
+            aria-invalid={
+              subject.isCreditCourse && Boolean(errors.grade)
+            }
+            aria-describedby={
+              subject.isCreditCourse && errors.grade
+                ? gradeErrorId
+                : undefined
+            }
+            className={getInputClass(
+              subject.isCreditCourse
+                ? errors.grade
+                : undefined
+            )}
           >
             <option value="">Select grade</option>
 
@@ -136,10 +222,19 @@ export default function SubjectInputForm({
               </option>
             ))}
           </select>
-        </label>
 
+          {subject.isCreditCourse && errors.grade && (
+            <p
+              id={gradeErrorId}
+              className="mt-1 text-sm text-red-600"
+            >
+              {errors.grade}
+            </p>
+          )}
+        </div>
       </div>
 
+      {/* Non-credit Subject Information */}
       {!subject.isCreditCourse && (
         <p className="mt-3 rounded-lg bg-blue-50 p-3 text-sm text-blue-800">
           This subject will not affect your SGPA.
